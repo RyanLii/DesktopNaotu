@@ -5,6 +5,7 @@
  *   1. 选中节点，按 Ctrl+Shift+B（Mac: Cmd+Shift+B），输入文字，确定。
  *      留空并确定 = 删除线下文字。支持多行（文本框里回车换行）。
  *   2. 也可以在节点上点右键，在弹出的菜单里选“线下文字”。
+ *      已有线下文字时，双击这段文字也可以修改。
  *   3. 数据保存在节点 data.belowtext 中，随 .km 文件一起保存，
  *      导出 PNG / SVG 时也会带上。
  *
@@ -53,7 +54,16 @@
         base: kityminder.Render,
 
         create: function (node) {
-            return new kity.Group().setId('node_belowtext_' + node.getData('id'));
+            var group = new kity.Group().setId('node_belowtext_' + node.getData('id'));
+            group.setStyle('cursor', 'text');
+            group.on('dblclick', function (e) {
+                // 阻止冒泡，否则脑图会把双击当作修改节点标题
+                e.stopPropagation && e.stopPropagation();
+                var minder = node.getMinder();
+                minder.select(node, true);
+                openEditor(minder);
+            });
+            return group;
         },
 
         shouldRender: function (node) {
@@ -76,6 +86,10 @@
             var textX = box.left + (node.getStyle('padding-left') || 0); // 与节点文字左对齐
             group.clear();
             var top = box.bottom + LINE_OFFSET + GAP;
+            // SVG 只有文字笔画能接收鼠标事件。用透明矩形覆盖整块文字，行间和字间的空隙也能双击。
+            // 矩形先加入，放在文字下面；大小在算出文字宽度后设置
+            var hitArea = new kity.Rect().fill('#fff').setOpacity(0);
+            group.addShape(hitArea);
             var maxW = 0;
             lines.forEach(function (line, i) {
                 var t = new kity.Text(line || ' ')
@@ -92,6 +106,8 @@
 
             var height = lines.length * lineHeight;
             var extra = LINE_OFFSET + GAP + height;
+            // 不超出下面返回的盒子，所以不会盖住其他节点
+            hitArea.setPosition(textX, box.bottom + LINE_OFFSET).setSize(maxW, GAP + height);
             node._belowTextExtra = extra;
 
             // 返回的盒子会并入节点内容盒，布局时自动为线下文字让出空间
