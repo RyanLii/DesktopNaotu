@@ -40,17 +40,18 @@ assert(near.inView && ((near.below >= 0 && near.below <= 20) || (near.above >= 0
 await fill('Edited\nline two');
 eq(await data('a1'), 'Edited\nline two', 'context menu edits, multi-line');
 const TXT = `document.querySelectorAll('#node_belowtext_a1 text')`;
-const lineGap = `(()=>{const t=${TXT},a=t[0].getBoundingClientRect(),b=t[1].getBoundingClientRect();return{x:a.x+Math.min(a.width,b.width)/2,y:(a.bottom+b.top)/2}})()`;
 const cancel = async () => { await ev(`document.querySelector('.bootbox [data-bb-handler=cancel]').click();1`); await sl(1000); };
 await sel('a2'); await click(await pos(`${TXT}[0]`), 2);
 eq(await ev(`document.querySelector('.bootbox textarea').value`), 'Edited\nline two', 'double-click on below text opens dialog with current text');
 eq(await ev(`minder.getSelectedNode().getData('id')`), 'a1', 'double-click selects the owner node');
 await cancel(); eq(await ev(`minder.getNodeById('a1').getData('text')`), 'Node A1', 'double-click does not edit the node title');
-const gp = await ev(lineGap);
-eq(await ev(`(()=>{const e=document.elementFromPoint(${gp.x},${gp.y});return e.tagName.toLowerCase()+'@'+e.parentNode.id})()`), 'path@node_belowtext_a1', 'gap between lines is the hit area, not text');
-await sel('a2'); await click(gp, 2);
-eq(await ev(`document.querySelectorAll('.bootbox').length`), 1, 'double-click between lines opens dialog');
-await fill('Edited\nline two\nline three'); eq(await data('a1'), 'Edited\nline two\nline three', 'double-click edits');
+await click(await pos(`${TXT}[1]`), 2); await fill('Edited\nline two\nline three is longer'); eq(await data('a1'), 'Edited\nline two\nline three is longer', 'double-click edits');
+// 行框在 Windows 上会上下相接，行间空隙不一定存在。取短的第一行右侧的空白处：在文字块内，但不在任何文字上
+const blank = await ev(`(()=>{const t=${TXT},a=t[0].getBoundingClientRect(),b=t[t.length-1].getBoundingClientRect();return{x:(a.right+b.right)/2,y:a.y+a.height/2}})()`);
+eq(await ev(`(()=>{const e=document.elementFromPoint(${blank.x},${blank.y});return e.tagName.toLowerCase()+'@'+e.parentNode.id})()`), 'path@node_belowtext_a1', 'blank space in the text block is the hit area, not text');
+await sel('a2'); await click(blank, 2);
+eq(await ev(`document.querySelectorAll('.bootbox').length`), 1, 'double-click on blank space in the text block opens dialog');
+await cancel();
 await menu('CmdOrCtrl+Z'); eq(await data('a1'), 'Edited\nline two', 'undo double-click edit');
 await rightClick('a1'); await hot();
 eq(await ev(`document.querySelectorAll('.bootbox').length`), 1, 'shortcut while context menu is open opens one dialog');
